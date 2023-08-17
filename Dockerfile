@@ -1,7 +1,7 @@
 # Install dependencies only when needed
 FROM node:18-alpine AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json ./
 # TODO: Maybe revisit this, as we probably shouldn't be relying on
 # legacy-peer-deps
 COPY .npmrc ./
@@ -13,7 +13,7 @@ FROM node:18-alpine AS builder
 
 # RUN apk --no-cache add curl
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json ./
 COPY .storybook  .storybook
 COPY public  public
 COPY src  src
