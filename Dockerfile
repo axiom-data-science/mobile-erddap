@@ -5,7 +5,7 @@ COPY package.json ./
 # TODO: Maybe revisit this, as we probably shouldn't be relying on
 # legacy-peer-deps
 COPY .npmrc ./
-RUN npm ci
+RUN npm install
 
 # Rebuild the source code only when needed
 FROM node:18-alpine AS builder
