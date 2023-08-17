@@ -5,7 +5,6 @@ COPY package.json ./
 # TODO: Maybe revisit this, as we probably shouldn't be relying on
 # legacy-peer-deps
 COPY .npmrc ./
-RUN npm config set @axds:registry http://npm-registry.srv.axiomptk/
 RUN npm ci
 
 # Rebuild the source code only when needed
