@@ -28,7 +28,7 @@ const Settings = () => {
     if (mapContainerRef.current && !mapInstance) {
       const map = L.map(mapContainerRef.current, {
         center: [center.centerLatitude, center.centerLongitude],
-        zoom: 4,
+        zoom: bounds.zoom,
       })
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -46,15 +46,15 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Empty dependency array ensures this runs only once.
 
-  // When the master `bounds` from context/URL change, fit the map to the new bounds.
+  // When the master `bounds` from context/URL change, set the map view.
   useEffect(() => {
     if (mapInstance) {
-      mapInstance.fitBounds([
-        [bounds.minLatitude, bounds.minLongitude],
-        [bounds.maxLatitude, bounds.maxLongitude],
-      ])
+      mapInstance.setView(
+        [center.centerLatitude, center.centerLongitude],
+        bounds.zoom
+      )
     }
-  }, [bounds, mapInstance])
+  }, [bounds, mapInstance, center.centerLatitude, center.centerLongitude])
 
   // Setup map event listeners once when the map instance is ready.
   useEffect(() => {
@@ -71,15 +71,17 @@ const Settings = () => {
         marker.setLatLng([lat, lng])
       }
 
-      // Pan the map to the clicked location. After panning, save the new bounds.
+      // Pan the map to the clicked location. After panning, save the new bounds and zoom level.
       mapInstance.panTo(e.latlng)
       mapInstance.once('moveend', () => {
         const mapBounds = mapInstance.getBounds()
+        const zoom = mapInstance.getZoom()
         const newBounds: IBounds = {
           minLatitude: mapBounds.getSouth(),
           maxLatitude: mapBounds.getNorth(),
           minLongitude: mapBounds.getWest(),
           maxLongitude: mapBounds.getEast(),
+          zoom: zoom,
         }
         setBounds(newBounds) // Automatically save the new bounds
       })

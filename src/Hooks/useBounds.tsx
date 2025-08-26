@@ -6,12 +6,14 @@ export interface IBounds {
   maxLatitude: number
   minLongitude: number
   maxLongitude: number
+  zoom: number
 }
 
 const DEFAULT_MIN_LONGITUDE = -171
 const DEFAULT_MAX_LONGITUDE = -136
 const DEFAULT_MIN_LATITUDE = 42
 const DEFAULT_MAX_LATITUDE = 77
+const DEFAULT_ZOOM = 4
 
 const formatBoundsForSearchParams = (bounds: IBounds) => {
   const formatted: Record<string, string> = {}
@@ -21,7 +23,7 @@ const formatBoundsForSearchParams = (bounds: IBounds) => {
   return formatted
 }
 
-const isValid = (bounds: IBounds) => {
+const isValid = (bounds: Omit<IBounds, 'zoom'>) => {
   return bounds.minLongitude <= bounds.maxLongitude &&
     bounds.minLatitude <= bounds.maxLatitude &&
     bounds.minLatitude >= -90 && bounds.minLatitude <= 90 &&
@@ -39,6 +41,11 @@ const useBounds = (): [IBounds, (bounds: IBounds) => void] => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const bounds = useMemo(() => {
+    let zoom = Number(searchParams.get('zoom'));
+    if (isNaN(zoom)) {
+        zoom = DEFAULT_ZOOM;
+    }
+
     const parsedBounds = {
       minLatitude: Number(searchParams.get('minLatitude')),
       maxLatitude: Number(searchParams.get('maxLatitude')),
@@ -48,7 +55,7 @@ const useBounds = (): [IBounds, (bounds: IBounds) => void] => {
   
     const paramsSpecifyAllBounds = Object.values(parsedBounds).every(bound => bound && !isNaN(bound))
     if (paramsSpecifyAllBounds && isValid(parsedBounds)) {
-      return parsedBounds
+      return { ...parsedBounds, zoom }
     }
     
     const envBounds = {
@@ -59,14 +66,15 @@ const useBounds = (): [IBounds, (bounds: IBounds) => void] => {
     }
     const envSpecifiesAllBounds = Object.values(envBounds).every(bound => bound && !isNaN(bound))
     if (envSpecifiesAllBounds && isValid(envBounds)) {
-      return envBounds
+      return { ...envBounds, zoom }
     }
 
     return {
       minLongitude: DEFAULT_MIN_LONGITUDE,
       maxLongitude: DEFAULT_MAX_LONGITUDE,
       minLatitude: DEFAULT_MIN_LATITUDE,
-      maxLatitude: DEFAULT_MAX_LATITUDE
+      maxLatitude: DEFAULT_MAX_LATITUDE,
+      zoom
     }
   }, [searchParams])
 
