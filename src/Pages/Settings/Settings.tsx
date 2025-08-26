@@ -2,6 +2,18 @@ import useBounds, { IBounds } from "@/Hooks/useBounds"
 import useMapCenter from "@/Hooks/useMapCenter"
 import { useState, useEffect, useRef } from 'react'
 import L from 'leaflet'
+import icon from 'leaflet/dist/images/marker-icon.png'
+import icon2x from 'leaflet/dist/images/marker-icon-2x.png'
+import iconShadow from 'leaflet/dist/images/marker-shadow.png'
+
+// Fix for Leaflet's default icon path issue with webpack.
+// @ts-ignore
+delete L.Icon.Default.prototype._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: icon2x,
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+})
 
 const Settings = () => {
   const [bounds, setBounds] = useBounds()
@@ -21,7 +33,6 @@ const Settings = () => {
         zoom: 4,
       })
 
-      // To keep the implementation minimal, this uses a standard OpenStreetMap tile layer.
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution:
           '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -52,37 +63,34 @@ const Settings = () => {
   useEffect(() => {
     if (!mapInstance) return
 
-    const handleMoveEnd = () => {
-      const mapBounds = mapInstance.getBounds()
-      // Update local display state when the map view changes.
-      setDisplayBounds({
-        minLatitude: mapBounds.getSouth(),
-        maxLatitude: mapBounds.getNorth(),
-        minLongitude: mapBounds.getWest(),
-        maxLongitude: mapBounds.getEast(),
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng
+      if (!marker) {
+        // Create marker if it doesn't exist
+        const newMarker = L.marker([lat, lng]).addTo(mapInstance)
+        setMarker(newMarker)
+      } else {
+        // Otherwise, just move the existing marker
+        marker.setLatLng([lat, lng])
+      }
+      
+      // Pan the map to the clicked location. After panning, update the bounds display.
+      mapInstance.panTo(e.latlng)
+      mapInstance.once('moveend', () => {
+        const mapBounds = mapInstance.getBounds()
+        setDisplayBounds({
+          minLatitude: mapBounds.getSouth(),
+          maxLatitude: mapBounds.getNorth(),
+          minLongitude: mapBounds.getWest(),
+          maxLongitude: mapBounds.getEast(),
+        })
       })
     }
 
-    const handleClick = (e: L.LeafletMouseEvent) => {
-      const { lat, lng } = e.latlng;
-      if (!marker) {
-        // Create marker if it doesn't exist
-        const newMarker = L.marker([lat, lng]).addTo(mapInstance);
-        setMarker(newMarker);
-      } else {
-        // Otherwise, just move the existing marker
-        marker.setLatLng([lat, lng]);
-      }
-      // Pan the map to the clicked location. The `moveend` event will then update the bounds display.
-      mapInstance.panTo(e.latlng);
-    };
-
-    mapInstance.on('moveend', handleMoveEnd)
     mapInstance.on('click', handleClick)
 
     // Cleanup on component unmount
     return () => {
-      mapInstance.off('moveend', handleMoveEnd)
       mapInstance.off('click', handleClick)
     }
   }, [mapInstance, marker])
@@ -121,7 +129,7 @@ const Settings = () => {
               Map Boundaries
             </h2>
             <p className='mt-1 text-sm text-slate-500'>
-              Tap the map to select a location, or pan and zoom to define the default geographic area. The coordinates below will update automatically.
+              Tap the map to select a location. The coordinates below will update. Panning and zooming are for navigation only.
             </p>
 
             <div
