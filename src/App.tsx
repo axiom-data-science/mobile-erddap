@@ -13,6 +13,7 @@ import Station from '@/Pages/Station/Station'
 import Favorites from '@/Pages/Favorites/Favorites'
 import NavBar from '@/Components/NavBar/NavBar'
 import '@/App.css'
+import 'leaflet/dist/leaflet.css'
 import Settings from '@/Pages/Settings/Settings'
 
 function App () {

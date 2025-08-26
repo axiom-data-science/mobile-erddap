@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { useMemo, useCallback } from 'react'
 
 export interface IBounds {
   minLatitude: number
@@ -36,32 +37,43 @@ const isValid = (bounds: IBounds) => {
  */
 const useBounds = (): [IBounds, (bounds: IBounds) => void] => {
   const [searchParams, setSearchParams] = useSearchParams()
-  let bounds = {
-    minLatitude: Number(searchParams.get('minLatitude')),
-    maxLatitude: Number(searchParams.get('maxLatitude')),
-    minLongitude: Number(searchParams.get('minLongitude')),
-    maxLongitude: Number(searchParams.get('maxLongitude'))
-  }
-  const paramsSpecifyAllBounds = Object.values(bounds).every(bound => bound && !isNaN(bound))
-  if (!paramsSpecifyAllBounds || !isValid(bounds)) {
-    bounds = {
+
+  const bounds = useMemo(() => {
+    const parsedBounds = {
+      minLatitude: Number(searchParams.get('minLatitude')),
+      maxLatitude: Number(searchParams.get('maxLatitude')),
+      minLongitude: Number(searchParams.get('minLongitude')),
+      maxLongitude: Number(searchParams.get('maxLongitude'))
+    }
+  
+    const paramsSpecifyAllBounds = Object.values(parsedBounds).every(bound => bound && !isNaN(bound))
+    if (paramsSpecifyAllBounds && isValid(parsedBounds)) {
+      return parsedBounds
+    }
+    
+    const envBounds = {
       minLongitude: Number(process.env.REACT_APP_MIN_LONGITUDE),
       maxLongitude: Number(process.env.REACT_APP_MAX_LONGITUDE),
       minLatitude: Number(process.env.REACT_APP_MIN_LATITUDE),
       maxLatitude: Number(process.env.REACT_APP_MAX_LATITUDE)
     }
-    const envSpecifiesAllBounds = Object.values(bounds).every(bound => bound && !isNaN(bound))
-    if (!envSpecifiesAllBounds || !isValid(bounds)) {
-      bounds = {
-        minLongitude: DEFAULT_MIN_LONGITUDE,
-        maxLongitude: DEFAULT_MAX_LONGITUDE,
-        minLatitude: DEFAULT_MIN_LATITUDE,
-        maxLatitude: DEFAULT_MAX_LATITUDE
-      }
+    const envSpecifiesAllBounds = Object.values(envBounds).every(bound => bound && !isNaN(bound))
+    if (envSpecifiesAllBounds && isValid(envBounds)) {
+      return envBounds
     }
-  }
-  const setBounds = (bounds: IBounds) => setSearchParams(formatBoundsForSearchParams(bounds))
-  console.log(bounds)
+
+    return {
+      minLongitude: DEFAULT_MIN_LONGITUDE,
+      maxLongitude: DEFAULT_MAX_LONGITUDE,
+      minLatitude: DEFAULT_MIN_LATITUDE,
+      maxLatitude: DEFAULT_MAX_LATITUDE
+    }
+  }, [searchParams])
+
+  const setBounds = useCallback((newBounds: IBounds) => {
+    setSearchParams(formatBoundsForSearchParams(newBounds))
+  }, [setSearchParams])
+
   return [bounds, setBounds]
 }
 
