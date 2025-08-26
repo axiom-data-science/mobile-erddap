@@ -23,18 +23,24 @@ const Settings = () => {
   const [marker, setMarker] = useState<L.Marker | null>(null)
   const mapContainerRef = useRef<HTMLDivElement>(null)
 
-  // Initialize map once on component mount.
+  // Initialize map and initial marker once on component mount.
   useEffect(() => {
     if (mapContainerRef.current && !mapInstance) {
-      const map = L.map(mapContainerRef.current, {
-        center: [center.centerLatitude, center.centerLongitude],
-        zoom: bounds.zoom,
-      })
+      const map = L.map(mapContainerRef.current).setView(
+        [center.centerLatitude, center.centerLongitude],
+        bounds.zoom
+      )
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution:
           '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map)
+
+      const initialMarker = L.marker([
+        center.centerLatitude,
+        center.centerLongitude,
+      ]).addTo(map)
+      setMarker(initialMarker)
 
       setMapInstance(map)
 
@@ -46,51 +52,38 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Empty dependency array ensures this runs only once.
 
-  // When the master `bounds` from context/URL change, set the map view.
-  useEffect(() => {
-    if (mapInstance) {
-      mapInstance.setView(
-        [center.centerLatitude, center.centerLongitude],
-        bounds.zoom
-      )
-    }
-  }, [bounds, mapInstance, center.centerLatitude, center.centerLongitude])
-
   // Setup map event listeners once when the map instance is ready.
   useEffect(() => {
     if (!mapInstance) return
 
-    const handleClick = (e: L.LeafletMouseEvent) => {
-      const { lat, lng } = e.latlng
-      if (!marker) {
-        // Create marker if it doesn't exist
-        const newMarker = L.marker([lat, lng]).addTo(mapInstance)
-        setMarker(newMarker)
-      } else {
-        // Otherwise, just move the existing marker
-        marker.setLatLng([lat, lng])
-      }
-
-      // Pan the map to the clicked location. After panning, save the new bounds and zoom level.
-      mapInstance.panTo(e.latlng)
-      mapInstance.once('moveend', () => {
-        const mapBounds = mapInstance.getBounds()
-        const zoom = mapInstance.getZoom()
-        const newBounds: IBounds = {
-          minLatitude: mapBounds.getSouth(),
-          maxLatitude: mapBounds.getNorth(),
-          minLongitude: mapBounds.getWest(),
-          maxLongitude: mapBounds.getEast(),
-          zoom: zoom,
-        }
-        setBounds(newBounds) // Automatically save the new bounds
+    const handleMoveEnd = () => {
+      const mapBounds = mapInstance.getBounds()
+      const zoom = mapInstance.getZoom()
+      // Automatically save the new bounds and zoom to the URL.
+      setBounds({
+        minLatitude: mapBounds.getSouth(),
+        maxLatitude: mapBounds.getNorth(),
+        minLongitude: mapBounds.getWest(),
+        maxLongitude: mapBounds.getEast(),
+        zoom: zoom,
       })
     }
 
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng
+      if (marker) {
+        marker.setLatLng([lat, lng])
+      }
+      // Pan the map to the clicked location. The `moveend` event will then save the new bounds.
+      mapInstance.panTo(e.latlng)
+    }
+
+    mapInstance.on('moveend', handleMoveEnd)
     mapInstance.on('click', handleClick)
 
     // Cleanup on component unmount
     return () => {
+      mapInstance.off('moveend', handleMoveEnd)
       mapInstance.off('click', handleClick)
     }
   }, [mapInstance, marker, setBounds])
@@ -106,13 +99,13 @@ const Settings = () => {
               Map Boundaries
             </h2>
             <p className='mt-1 text-sm text-slate-500'>
-              Tap the map to set your default geographic area. Changes are saved
-              automatically.
+              Tap, pan, or zoom the map to set your default geographic area.
+              Changes are saved automatically.
             </p>
 
             <div
               ref={mapContainerRef}
-              className='mt-4 rounded-md overflow-hidden shadow-sm w-full border border-slate-200 cursor-pointer h-[50vh]'
+              className='mt-4 rounded-md overflow-hidden shadow-sm h-[60vh] w-full border border-slate-200 cursor-pointer'
               style={{ zIndex: 0 }} /* Ensures map controls are visible */
             >
               {/* Leaflet map is initialized here */}
