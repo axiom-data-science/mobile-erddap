@@ -19,8 +19,6 @@ const Settings = () => {
   const [bounds, setBounds] = useBounds()
   const center = useMapCenter()
 
-  // Local state for displaying bounds, which will be controlled by the map.
-  const [displayBounds, setDisplayBounds] = useState<IBounds>(bounds)
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
   const [marker, setMarker] = useState<L.Marker | null>(null)
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -48,9 +46,8 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Empty dependency array ensures this runs only once.
 
-  // When the master `bounds` from context/URL change, update our display state and fit the map to the new bounds.
+  // When the master `bounds` from context/URL change, fit the map to the new bounds.
   useEffect(() => {
-    setDisplayBounds(bounds)
     if (mapInstance) {
       mapInstance.fitBounds([
         [bounds.minLatitude, bounds.minLongitude],
@@ -73,17 +70,18 @@ const Settings = () => {
         // Otherwise, just move the existing marker
         marker.setLatLng([lat, lng])
       }
-      
-      // Pan the map to the clicked location. After panning, update the bounds display.
+
+      // Pan the map to the clicked location. After panning, save the new bounds.
       mapInstance.panTo(e.latlng)
       mapInstance.once('moveend', () => {
         const mapBounds = mapInstance.getBounds()
-        setDisplayBounds({
+        const newBounds: IBounds = {
           minLatitude: mapBounds.getSouth(),
           maxLatitude: mapBounds.getNorth(),
           minLongitude: mapBounds.getWest(),
           maxLongitude: mapBounds.getEast(),
-        })
+        }
+        setBounds(newBounds) // Automatically save the new bounds
       })
     }
 
@@ -93,34 +91,11 @@ const Settings = () => {
     return () => {
       mapInstance.off('click', handleClick)
     }
-  }, [mapInstance, marker])
-
-  const onSave = () => {
-    // Save the bounds currently displayed, which came from the map's viewport.
-    setBounds(displayBounds)
-  }
-
-  // A reusable component to display read-only coordinate values.
-  const FormDisplay = ({ label, value }: { label: string; value: number }) => (
-    <div>
-      <label className='block text-sm font-medium text-slate-700'>
-        {label}
-      </label>
-      <div className='mt-1'>
-        <input
-          type='text'
-          value={value.toFixed(4)}
-          readOnly
-          className='block w-full rounded-md border-slate-300 shadow-sm sm:text-sm p-2 border bg-slate-100 text-slate-600 focus:ring-0 focus:outline-none'
-          aria-label={`${label} value`}
-        />
-      </div>
-    </div>
-  )
+  }, [mapInstance, marker, setBounds])
 
   return (
     <div className='flex flex-col h-full max-h-full overflow-y-auto p-4 sm:p-6 bg-slate-50'>
-      <div className='max-w-xl mx-auto w-full'>
+      <div className='w-full'>
         <h1 className='text-2xl font-bold text-slate-900 mb-6'>Settings</h1>
 
         <div className='space-y-8'>
@@ -129,43 +104,16 @@ const Settings = () => {
               Map Boundaries
             </h2>
             <p className='mt-1 text-sm text-slate-500'>
-              Tap the map to select a location. The coordinates below will update. Panning and zooming are for navigation only.
+              Tap the map to set your default geographic area. Changes are saved
+              automatically.
             </p>
 
             <div
               ref={mapContainerRef}
-              className='mt-4 rounded-md overflow-hidden shadow-sm h-64 w-full border border-slate-200 cursor-pointer'
+              className='mt-4 rounded-md overflow-hidden shadow-sm w-full border border-slate-200 cursor-pointer h-[50vh]'
               style={{ zIndex: 0 }} /* Ensures map controls are visible */
             >
               {/* Leaflet map is initialized here */}
-            </div>
-
-            <div className='mt-4 grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-4'>
-              <FormDisplay
-                label='Min Latitude'
-                value={displayBounds.minLatitude}
-              />
-              <FormDisplay
-                label='Max Latitude'
-                value={displayBounds.maxLatitude}
-              />
-              <FormDisplay
-                label='Min Longitude'
-                value={displayBounds.minLongitude}
-              />
-              <FormDisplay
-                label='Max Longitude'
-                value={displayBounds.maxLongitude}
-              />
-            </div>
-            <div className='mt-6'>
-              <button
-                type='button'
-                onClick={onSave}
-                className='w-full sm:w-auto inline-flex justify-center rounded-md border border-transparent bg-blue-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2'
-              >
-                Save Settings
-              </button>
             </div>
           </section>
 
