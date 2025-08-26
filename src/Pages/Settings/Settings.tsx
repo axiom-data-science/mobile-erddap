@@ -10,6 +10,7 @@ const Settings = () => {
   // Local state for displaying bounds, which will be controlled by the map.
   const [displayBounds, setDisplayBounds] = useState<IBounds>(bounds)
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
+  const [marker, setMarker] = useState<L.Marker | null>(null)
   const mapContainerRef = useRef<HTMLDivElement>(null)
 
   // Initialize map once on component mount.
@@ -62,13 +63,29 @@ const Settings = () => {
       })
     }
 
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng;
+      if (!marker) {
+        // Create marker if it doesn't exist
+        const newMarker = L.marker([lat, lng]).addTo(mapInstance);
+        setMarker(newMarker);
+      } else {
+        // Otherwise, just move the existing marker
+        marker.setLatLng([lat, lng]);
+      }
+      // Pan the map to the clicked location. The `moveend` event will then update the bounds display.
+      mapInstance.panTo(e.latlng);
+    };
+
     mapInstance.on('moveend', handleMoveEnd)
+    mapInstance.on('click', handleClick)
 
     // Cleanup on component unmount
     return () => {
       mapInstance.off('moveend', handleMoveEnd)
+      mapInstance.off('click', handleClick)
     }
-  }, [mapInstance])
+  }, [mapInstance, marker])
 
   const onSave = () => {
     // Save the bounds currently displayed, which came from the map's viewport.
@@ -104,13 +121,12 @@ const Settings = () => {
               Map Boundaries
             </h2>
             <p className='mt-1 text-sm text-slate-500'>
-              Pan and zoom the map to define the default geographic area. The
-              coordinates below will update automatically.
+              Tap the map to select a location, or pan and zoom to define the default geographic area. The coordinates below will update automatically.
             </p>
 
             <div
               ref={mapContainerRef}
-              className='mt-4 rounded-md overflow-hidden shadow-sm h-64 w-full border border-slate-200'
+              className='mt-4 rounded-md overflow-hidden shadow-sm h-64 w-full border border-slate-200 cursor-pointer'
               style={{ zIndex: 0 }} /* Ensures map controls are visible */
             >
               {/* Leaflet map is initialized here */}
