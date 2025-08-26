@@ -14,6 +14,8 @@ import Favorites from '@/Pages/Favorites/Favorites'
 import NavBar from '@/Components/NavBar/NavBar'
 import '@/App.css'
 import 'leaflet/dist/leaflet.css'
+import 'leaflet.markercluster/dist/MarkerCluster.css'
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import Settings from '@/Pages/Settings/Settings'
 
 function App () {
