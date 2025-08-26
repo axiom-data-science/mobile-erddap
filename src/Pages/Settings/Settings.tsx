@@ -1,61 +1,93 @@
 import useBounds, { IBounds } from "@/Hooks/useBounds"
 import useMapCenter from "@/Hooks/useMapCenter"
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import L from 'leaflet'
 
 const Settings = () => {
   const [bounds, setBounds] = useBounds()
   const center = useMapCenter()
 
-  // Local state for form inputs. Initialize from bounds context.
-  const [minLatitude, setMinLatitude] = useState(String(bounds.minLatitude))
-  const [maxLatitude, setMaxLatitude] = useState(String(bounds.maxLatitude))
-  const [minLongitude, setMinLongitude] = useState(String(bounds.minLongitude))
-  const [maxLongitude, setMaxLongitude] = useState(String(bounds.maxLongitude))
+  // Local state for displaying bounds, which will be controlled by the map.
+  const [displayBounds, setDisplayBounds] = useState<IBounds>(bounds)
+  const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
+  const mapContainerRef = useRef<HTMLDivElement>(null)
 
-  // Sync local state if bounds from context change (e.g., URL params updated elsewhere)
+  // Initialize map once on component mount.
   useEffect(() => {
-    setMinLatitude(String(bounds.minLatitude))
-    setMaxLatitude(String(bounds.maxLatitude))
-    setMinLongitude(String(bounds.minLongitude))
-    setMaxLongitude(String(bounds.maxLongitude))
-  }, [bounds])
+    if (mapContainerRef.current && !mapInstance) {
+      const map = L.map(mapContainerRef.current, {
+        center: [center.centerLatitude, center.centerLongitude],
+        zoom: 4,
+      })
+
+      // To keep the implementation minimal, this uses a standard OpenStreetMap tile layer.
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(map)
+
+      setMapInstance(map)
+
+      // Cleanup function to remove the map on component unmount.
+      return () => {
+        map.remove()
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Empty dependency array ensures this runs only once.
+
+  // When the master `bounds` from context/URL change, update our display state and fit the map to the new bounds.
+  useEffect(() => {
+    setDisplayBounds(bounds)
+    if (mapInstance) {
+      mapInstance.fitBounds([
+        [bounds.minLatitude, bounds.minLongitude],
+        [bounds.maxLatitude, bounds.maxLongitude],
+      ])
+    }
+  }, [bounds, mapInstance])
+
+  // Setup map event listeners once when the map instance is ready.
+  useEffect(() => {
+    if (!mapInstance) return
+
+    const handleMoveEnd = () => {
+      const mapBounds = mapInstance.getBounds()
+      // Update local display state when the map view changes.
+      setDisplayBounds({
+        minLatitude: mapBounds.getSouth(),
+        maxLatitude: mapBounds.getNorth(),
+        minLongitude: mapBounds.getWest(),
+        maxLongitude: mapBounds.getEast(),
+      })
+    }
+
+    mapInstance.on('moveend', handleMoveEnd)
+
+    // Cleanup on component unmount
+    return () => {
+      mapInstance.off('moveend', handleMoveEnd)
+    }
+  }, [mapInstance])
 
   const onSave = () => {
-    const newBounds: IBounds = {
-      minLatitude: Number(minLatitude),
-      maxLatitude: Number(maxLatitude),
-      minLongitude: Number(minLongitude),
-      maxLongitude: Number(maxLongitude),
-    }
-    setBounds(newBounds)
-    // In a real app, you might show a success toast message here.
+    // Save the bounds currently displayed, which came from the map's viewport.
+    setBounds(displayBounds)
   }
 
-  // A reusable input component for this form
-  const FormInput = ({
-    id,
-    label,
-    value,
-    onChange,
-  }: {
-    id: string
-    label: string
-    value: string
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
-  }) => (
+  // A reusable component to display read-only coordinate values.
+  const FormDisplay = ({ label, value }: { label: string; value: number }) => (
     <div>
-      <label htmlFor={id} className='block text-sm font-medium text-slate-700'>
+      <label className='block text-sm font-medium text-slate-700'>
         {label}
       </label>
       <div className='mt-1'>
         <input
-          type='number'
-          name={id}
-          id={id}
-          value={value}
-          onChange={onChange}
-          className='block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border'
-          step='0.1'
+          type='text'
+          value={value.toFixed(4)}
+          readOnly
+          className='block w-full rounded-md border-slate-300 shadow-sm sm:text-sm p-2 border bg-slate-100 text-slate-600 focus:ring-0 focus:outline-none'
+          aria-label={`${label} value`}
         />
       </div>
     </div>
@@ -72,33 +104,34 @@ const Settings = () => {
               Map Boundaries
             </h2>
             <p className='mt-1 text-sm text-slate-500'>
-              Define the default geographic area for searching and viewing
-              stations on the map.
+              Pan and zoom the map to define the default geographic area. The
+              coordinates below will update automatically.
             </p>
+
+            <div
+              ref={mapContainerRef}
+              className='mt-4 rounded-md overflow-hidden shadow-sm h-64 w-full border border-slate-200'
+              style={{ zIndex: 0 }} /* Ensures map controls are visible */
+            >
+              {/* Leaflet map is initialized here */}
+            </div>
+
             <div className='mt-4 grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-4'>
-              <FormInput
-                id='minLatitude'
+              <FormDisplay
                 label='Min Latitude'
-                value={minLatitude}
-                onChange={(e) => setMinLatitude(e.target.value)}
+                value={displayBounds.minLatitude}
               />
-              <FormInput
-                id='maxLatitude'
+              <FormDisplay
                 label='Max Latitude'
-                value={maxLatitude}
-                onChange={(e) => setMaxLatitude(e.target.value)}
+                value={displayBounds.maxLatitude}
               />
-              <FormInput
-                id='minLongitude'
+              <FormDisplay
                 label='Min Longitude'
-                value={minLongitude}
-                onChange={(e) => setMinLongitude(e.target.value)}
+                value={displayBounds.minLongitude}
               />
-              <FormInput
-                id='maxLongitude'
+              <FormDisplay
                 label='Max Longitude'
-                value={maxLongitude}
-                onChange={(e) => setMaxLongitude(e.target.value)}
+                value={displayBounds.maxLongitude}
               />
             </div>
             <div className='mt-6'>
